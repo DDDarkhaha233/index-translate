@@ -1,6 +1,6 @@
 # 听译 · B 站双语字幕
 
-**[下载听译 v1.3.1（ZIP）](https://github.com/DDDarkhaha233/index-translate/releases/download/v1.3.1/Tingyi-Bilibili-v1.3.1.zip)**　·　[最新 Release](https://github.com/DDDarkhaha233/index-translate/releases/latest)　·　[所有版本](https://github.com/DDDarkhaha233/index-translate/releases)
+**[下载听译 v1.3.1（ZIP）](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.3.1/Tingyi-Bilibili-v1.3.1.zip)**　·　[最新 Release](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest)　·　[所有版本](https://github.com/DDDarkhaha233/tingyi-bilibili/releases)
 
 在 B 站看英文视频时，听译会提前识别接下来几秒的语音，跟着画面显示中英双语字幕。也可以暂停视频，让它在后台翻译整集。下次观看时可以直接复用本地字幕，也可以导出 SRT 文件。
 
@@ -14,7 +14,7 @@
 
 ### 1. 下载并解压
 
-1. [直接下载安装包](https://github.com/DDDarkhaha233/index-translate/releases/download/v1.3.1/Tingyi-Bilibili-v1.3.1.zip)。如果从 [Release 页面](https://github.com/DDDarkhaha233/index-translate/releases/latest) 进入，展开 **Assets**，选择文件名以 `Tingyi-Bilibili-` 开头的 ZIP。GitHub 自动生成的 `Source code` 是项目源码，普通安装只需前面的 ZIP。
+1. [直接下载安装包](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.3.1/Tingyi-Bilibili-v1.3.1.zip)。如果从 [Release 页面](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest) 进入，展开 **Assets**，选择文件名以 `Tingyi-Bilibili-` 开头的 ZIP。GitHub 自动生成的 `Source code` 是项目源码，普通安装只需前面的 ZIP。
 2. 在 Windows 文件资源管理器中右键点击 ZIP，选择「全部解压」，放到一个方便长期保留的目录。其他系统用自带的解压工具即可。
 3. 打开解压出来的文件夹，找到 **`extension`**。双击进去，应该能直接看到 `manifest.json` 和 `popup.html`。
 
@@ -130,7 +130,7 @@ Tingyi-Bilibili-v1.3.1/
 ### 如何升级
 
 1. 先停止任务，重要字幕建议先[导出 SRT](#导出字幕)。
-2. 从[最新 Release](https://github.com/DDDarkhaha233/index-translate/releases/latest) 下载新版 ZIP，解压后把新版 `extension` **里面的文件**复制到原安装目录并覆盖。确认原路径下能直接看到 `manifest.json`，避免多套一层 `extension`。
+2. 从[最新 Release](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest) 下载新版 ZIP，解压后把新版 `extension` **里面的文件**复制到原安装目录并覆盖。确认原路径下能直接看到 `manifest.json`，避免多套一层 `extension`。
 3. 打开 `chrome://extensions/` 或 `edge://extensions/`，找到「听译」，点「重新加载」，检查卡片上的版本号，再刷新 B 站视频页。
 
 **请保留原安装路径和浏览器配置，避免卸载重装。** 卸载扩展、删除浏览器配置或清理扩展数据都可能导致缓存丢失。直接从源码加载的用户更新代码后执行第 3 步即可。
@@ -155,7 +155,7 @@ Tingyi-Bilibili-v1.3.1/
 2. 播放几秒，让浏览器取得音轨信息，再重新启动听译。插件会核对分集，忽略其他分集留下的音轨，必要时查询当前分集的备用线路。长时间暂停导致音轨地址过期时也可刷新重试。
 3. 检查网络和拦截规则是否允许访问 `api.bilibili.com` 及 B 站音频 CDN。如果仍没有可读取的音轨，选择「实时采集 · 适合直播」，点「开始听译」并保持有声播放。此时只能跟随播放进度识别，无法在后台翻译整片。
 
-仍有问题可以[提交 Issue](https://github.com/DDDarkhaha233/index-translate/issues/new)。请附上浏览器和插件版本、可公开的 BV 号和分集、操作步骤、面板报错。请先遮住截图中的账号信息，勿粘贴 Cookie、登录凭据或带签名的媒体链接。
+仍有问题可以[提交 Issue](https://github.com/DDDarkhaha233/tingyi-bilibili/issues/new)。请附上浏览器和插件版本、可公开的 BV 号和分集、操作步骤、面板报错。请先遮住截图中的账号信息，勿粘贴 Cookie、登录凭据或带签名的媒体链接。
 
 ## 数据和权限
 
