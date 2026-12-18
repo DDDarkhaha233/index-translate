@@ -36,15 +36,21 @@ output{width:36px;text-align:right}
 #toggle{color:white;width:100%;border-radius:11px;background:#00785f;height:44px;font-weight:bold;font-size:15px;letter-spacing:1px}
 .live #toggle{background:#8f3e36}
 footer{margin-top:13px;color:#657771;justify-content:space-between;font-size:11px;line-height:1.7}
-a,#save{color:#006a56}
-#save{padding:6px 8px;font-size:12px;border:1px solid #cdded9;border-radius:7px}
+a,#save,#import{color:#006a56}
+#save,#import{padding:6px 8px;font-size:12px;border:1px solid #cdded9;border-radius:7px}
+#import{margin-left:auto;margin-right:6px;background:#edf8f4;border-color:#b8dbce}
+#origins{margin-bottom:10px}
+#origins[hidden],body.srtView :is(.lang,.model,#explain){display:none}
+#srtInfo{color:#39685b;font-size:12px;margin:8px 0 12px}
+body.srtView #preview:has(#translation:empty){min-height:0;margin:0}
+body.srtView #original,body.srtView #translation{white-space:pre-line}
 #library{font-size:12px;color:#516e65;margin:-4px 0 8px}
 body:has(#library[open]) section{display:none}
 #localStatus{float:right;color:#00785f}
 #library label{justify-content:flex-start;gap:5px}
 #cache{width:15px;height:15px;margin:3px 0}
-.tools{display:flex;gap:10px}
-.tools button{border:1px solid #ddcbc3;color:#874537;border-radius:7px;padding:4px 10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{border:1px solid #ddcbc3;color:#874537;border-radius:7px;padding:4px 8px}
 #cacheStats,#cacheTip{margin:6px 0;font-size:11px}
 .actions{display:flex;gap:10px}
 .actions button{flex:1;white-space:nowrap}

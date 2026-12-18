@@ -1,5 +1,6 @@
 import {supported} from './common.mjs'
-import {videoId,scopeFor,loadBlocks,writeBlock,counts,erase,coverage,cachedCues} from './cache.mjs'
+import {videoId,scopeFor,loadBlocks,writeBlock,counts,erase,coverage,cachedCues,readImported,saveImported,eraseImported} from './cache.mjs'
+import {parseSrt} from './srt.mjs'
 const runtime = chrome.runtime
 const exists = async () => (await runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']})).length > 0
 const send = (op,fields={}) => runtime.sendMessage({to:'audio',op,...fields})
@@ -57,17 +58,22 @@ async function cacheMenu(m,sender,active){
   const tab=await chrome.tabs.get(m.tabId)
   if(tab.incognito) return {private:true}
   const video=videoId(tab.url)
-  if(m.op==='cacheExport') return {rows:video && m.cfg?.cache ? await cachedCues(video,m.cfg) : []}
+  if(m.op==='cacheExport'){
+    if(!video || video!==m.video || !m.cfg?.cache) return {rows:[]}
+    return {rows:m.imported ? await readImported(video) : await cachedCues(video,m.cfg)}
+  }
   if(m.op==='cacheClear'){
     if(active.doc) throw Error('请先停止听译再清理')
-    if(m.which!=='all' && (m.which!=='video' || !video || video!==m.video)) throw Error('请在当前视频重新打开面板')
-    await erase(m.which==='all' ? null : video)
+    if(m.which!=='all' && (!['video','srt'].includes(m.which) || !video || video!==m.video)) throw Error('请在当前视频重新打开面板')
+    if(m.which==='srt') await eraseImported(video)
+    else await erase(m.which==='all' ? null : video)
     await chrome.action.setBadgeText({tabId:tab.id,text:null})
     await chrome.tabs.sendMessage(tab.id,{op:'cacheCleared'},{frameId:0}).catch(()=>{})
   }
   const stats=await counts(video)
   const available=stats.here && m.cfg?.cache ? (await cachedCues(video,m.cfg)).length : 0
-  return {...stats,video,available}
+  const imported=stats.here ? (await readImported(video)).length : 0
+  return {...stats,video,available,imported}
 }
 async function control(m,sender) {
   const active = await state()
@@ -103,21 +109,41 @@ async function control(m,sender) {
       return {}
     }
   }
-  const whole=m.op==='whole'
-  if ((!whole && m.op !== 'start') || sender.url!==runtime.getURL('popup.html')) return {}
+  const whole=m.op==='whole',imported=m.op==='srt'
+  if ((!whole && !imported && m.op !== 'start') || sender.url!==runtime.getURL('popup.html')) return {}
   if (active.doc && !(whole && !active.jobId && active.tabId===m.tabId)) throw Error('已有标签页正在听译，请先停止。')
   const tab = await chrome.tabs.get(m.tabId)
   if (!tab.active || !supported(tab.url)) throw Error('请切换到 B 站视频播放页再试。')
+  let rows
+  if(imported){
+    if(tab.incognito || !m.cfg.cache || !m.video || videoId(tab.url)!==m.video)
+      throw Error('请在普通窗口打开目标分集，启用缓存后重新打开面板。')
+    rows=m.text===undefined ? await readImported(m.video) : parseSrt(m.text)
+    if(!rows.length) throw Error('本集尚未导入字幕，请重新选择 SRT 文件。')
+  }
   if(whole && (!videoId(tab.url) || tab.incognito || !m.cfg.cache))
     throw Error('整片翻译需要普通点播视频和本地缓存。')
   if(active.doc) await stop(active)
   await chrome.action.setBadgeText({tabId:tab.id,text:null})
-  const [frame] = await chrome.scripting.executeScript({target:{tabId:tab.id},files:['api.js','overlay.js']})
+  const [frame] = await chrome.scripting.executeScript({target:{tabId:tab.id},files:imported ? ['overlay.js'] : ['api.js','overlay.js']})
   const s = {tabId:tab.id,doc:frame.documentId}
   if(whole) s.jobId=crypto.randomUUID()
   try {
-    const timing = await overlay(s,{op:'init',cfg:m.cfg,jobId:s.jobId})
+    const timing = await overlay(s,{op:'init',cfg:m.cfg,jobId:s.jobId,imported})
     if (!timing) throw Error('没找到播放器，请先播放视频再试。')
+    if(imported){
+      // No DASH lookup, tab capture, audio processing or translation, even in gaps.
+      if(videoId((await chrome.tabs.get(tab.id)).url)!==m.video) throw Error('分集已切换，请重新打开面板。')
+      if(m.text!==undefined) await saveImported(m.video,rows)
+      s.sync=true
+      s.imported=true
+      await chrome.storage.session.set({ahead:s})
+      const result=await overlay(s,{op:'ready',imported:rows})
+      if(!result?.loaded) throw Error('视频已切换，请重新打开面板。')
+      await chrome.action.setBadgeBackgroundColor({color:'#006956'})
+      await chrome.action.setBadgeText({text:'SRT'})
+      return s
+    }
     if(whole && !timing.sync) throw Error(timing.trackError || '未找到可预读的音轨，请等视频加载后重试。')
     const cache=await readCache(tab,m.cfg,timing)
     if(whole && !cache.scope) throw Error('无法读取本地缓存，整片翻译未启动。')

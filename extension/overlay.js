@@ -3,7 +3,7 @@
   globalThis.__tingyi=true
   let controller=new AbortController()
   let ahead,preview,switching=false,whole,jobId,trackError
-  let cache,cachedRow,replayTimer
+  let cache,cachedRow,replayTimer,localTrack
   let host,root,video,cfg,timer,hide,cleanup,running=false,latest=0,history=new Map(),path
   const findVideo=()=>[...document.querySelectorAll('video,bwp-video')]
     .filter(v=>typeof v.currentTime==='number')
@@ -35,6 +35,14 @@
       }).catch(()=>{current.error=true;return false})
   }
   function replay(){
+    if(running && localTrack){
+      const rows=video.seeking || video.ended || pageKey()!==path ? [] : localTrack(video.currentTime)
+      if(preview && rows.length===preview.rows.length && rows.every((r,i)=>r===preview.rows[i])) return
+      preview={rows,engine:'本地 SRT'}
+      if(rows.length) draw(rows)
+      else root.replaceChildren()
+      return
+    }
     if(!running || ahead || !cache?.rows.length) return
     const t=video.currentTime
     const row=!video.seeking && !video.ended ? cache.rows.find(r=>r.start<=t && t<r.end) : null
@@ -50,7 +58,7 @@
     return {time:video.currentTime||0,rate:video.playbackRate||1,paused:video.paused || video.seeking || video.ended,reset}
   }
   function sync(reset=false) {
-    if(!running || ahead || switching) return
+    if(!running || ahead || switching || localTrack) return
     if(reset) {
       controller.abort()
       controller=new AbortController()
@@ -156,16 +164,19 @@
     root.replaceChildren()
     const box=document.createElement('div')
     box.style.cssText='display:inline-block;max-width:92%;padding:.28em .65em;background:#090e16d9;border-radius:.36em;text-shadow:0 1px 3px black;overflow-wrap:anywhere;text-wrap:balance'
-    const source=rows.map(r=>r.source).join(' ')
-    const target=rows.map(r=>r.target).join(' ')
     function line(text,small){
       const node=document.createElement('div')
       node.style.cssText=small?'font-size:.77em;color:#dbe6ef;font-weight:500;margin-top:.1em':'color:white'
+      if(localTrack) node.style.whiteSpace='pre-line'
       node.textContent=text
       box.append(node)
     }
-    if(cfg.mode!=='source' && target) line(target,false)
-    if(!target || cfg.mode==='source' || (cfg.mode==='both' && target!==source)) line(source,!!box.childNodes.length)
+    function caption(source,target){
+      if(cfg.mode!=='source' && target) line(target,false)
+      if(!target || cfg.mode==='source' || (cfg.mode==='both' && target!==source)) line(source,!!target && cfg.mode==='both')
+    }
+    if(localTrack) for(const row of rows) caption(row.source,row.target)
+    else caption(rows.map(r=>r.source).join(' '),rows.map(r=>r.target).join(' '))
     root.append(box)
   }
   function end(reason){
@@ -178,6 +189,7 @@
     controller.abort()
     clearInterval(timer)
     clearInterval(replayTimer)
+    if(localTrack) {localTrack=null;preview=null}
     cachedRow=null
     clearTimeout(hide)
     cleanup?.abort()
@@ -223,11 +235,12 @@
       root=host.attachShadow({mode:'open'})
       attach(v)
       notice('正在连接听译…')
-      prepare().then(()=>reply(metadata()))
+      if(m.imported) reply(metadata())
+      else prepare().then(()=>reply(metadata()))
       return true
     }
     if(m.op==='progress'){
-      reply(ahead?.status() || {})
+      reply(localTrack && running ? {sync:true,progress:'本地 SRT'} : ahead?.status() || {})
       return
     }
     if(m.op==='request' && running) {
@@ -240,6 +253,8 @@
     }
     if(m.op==='cacheCleared' && !running) whole=null
     if(m.op==='history') {
+      if(pageKey()!==path){reply({});return}
+      if(localTrack){reply({imported:true,last:preview});return}
       const entries=[...history.values()]
       const local=cache && {restored:cache.restored,written:cache.written.size,error:cache.error,enabled:!!cache.scope}
       const variant=cfg && ['v1',cfg.src,cfg.target,cfg.model].join(':')
@@ -249,6 +264,20 @@
     if(m.op==='end') end(m.reason)
     if(m.op==='ready' && host) {
       if(!switching) history=new Map()
+      if(m.imported){
+        cache=null
+        import(chrome.runtime.getURL('cues.mjs')).then(({subtitleAt})=>{
+          if(!host || pageKey()!==path){reply({});return}
+          localTrack=subtitleAt(m.imported)
+          running=true
+          notice('')
+          timer=setInterval(tick,550)
+          replayTimer=setInterval(replay,60)
+          replay()
+          reply({loaded:true})
+        }).catch(()=>reply({}))
+        return true
+      }
       restore(m.cache)
       switching=false
       controller=new AbortController()
@@ -285,7 +314,8 @@
     if(running && m.op==='style') {
       Object.assign(cfg,m.style)
       mount()
-      if(ahead?.showing) draw([ahead.showing])
+      if(localTrack && preview?.rows.length) draw(preview.rows)
+      else if(ahead?.showing) draw([ahead.showing])
       else if(cachedRow) draw([cachedRow])
       else if(history.has(latest) && root.childNodes.length) draw(history.get(latest).rows)
     }

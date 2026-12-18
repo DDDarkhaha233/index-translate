@@ -65,6 +65,18 @@ async function access(mode,operation){
   })
 }
 const prefix=(...keys)=>IDBKeyRange.bound(keys,[...keys,[]],false,true)
+// One atomic record per episode. The separate variant cannot satisfy ASR coverage.
+const importedVariant='srt:v1'
+export async function readImported(video){
+  const record=await access('readonly',s=>s.get([video,importedVariant,'srt']))
+  return record?.rows || []
+}
+export function saveImported(video,rows){
+  return access('readwrite',s=>s.put({video,variant:importedVariant,id:'srt',rows}))
+}
+export function eraseImported(video){
+  return access('readwrite',s=>s.delete([video,importedVariant,'srt']))
+}
 export async function loadBlocks(scope){
   const data=await access('readonly',s=>s.getAll(prefix(scope.video,scope.variant)))
   return data.filter(item=>compatible(item,scope)).map(({id,start,end,rows,engine})=>({id,start,end,rows,engine}))

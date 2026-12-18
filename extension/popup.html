@@ -16,6 +16,10 @@
       <div id="batchNote"></div>
     </div>
   </section>
+  <div class="modes" id="origins" role="group" aria-label="字幕来源" hidden>
+    <button id="localMode">本地 SRT</button><button id="onlineMode">在线听译</button>
+  </div>
+  <div id="srtInfo" role="status" hidden></div>
   <div class="lang">
     <label>视频语音<select id="src"><option value="auto">自动 · 中英</option><option value="en">英语</option><option value="zh">中文</option></select></label>
     <button id="swap" title="交换中英文" aria-label="交换中英文">⇄</button>
@@ -33,7 +37,7 @@
     <option value="live">实时采集 · 适合直播</option>
   </select></label>
   <div id="explain"></div>
-  <div class="modes" role="group" aria-label="字幕内容">
+  <div class="modes" id="displayModes" role="group" aria-label="字幕内容">
     <button data-mode="both">双语</button><button data-mode="source">只看原文</button><button data-mode="target">只看译文</button>
   </div>
   <details>
@@ -46,6 +50,7 @@
     <label><input id="cache" type="checkbox"> 自动保存并复用字幕</label>
     <div id="cacheStats"></div>
     <div class="tools">
+      <button id="removeSrt" hidden>移除 SRT</button>
       <button id="forget" disabled>清除此分集</button>
       <button id="clearAll" disabled>清空全部</button>
     </div>
@@ -56,7 +61,10 @@
     <button id="toggle" disabled>开始听译</button>
     <button id="whole" disabled title="暂停视频，按本集完整音轨生成字幕并缓存">一键翻译整片</button>
   </div>
-  <footer><span>未缓存的片段将发送至 <a href="https://index-translate.bilibili.com/site/home.html" target="_blank" rel="noopener">B 站模型</a><br>整片翻译会暂停视频，请保留视频页。</span>
+  <footer><span id="dataNote">未缓存片段将发送至 <a href="https://index-translate.bilibili.com/site/home.html" target="_blank" rel="noopener">B 站模型</a><br>整片翻译时请保留视频页</span>
+    <span id="localNote" hidden>本地字幕跟随播放进度<br>不上传文件或音频</span>
+    <input id="srtFile" type="file" accept=".srt" hidden>
+    <button id="import" title="导入本地字幕并绑定当前分集">↑ 导入 SRT</button>
     <button id="save" disabled>↓ 导出 SRT</button></footer>
   <script type="module" src="popup.mjs"></script>
 </body>
