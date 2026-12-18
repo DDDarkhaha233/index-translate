@@ -54,7 +54,7 @@ export class WholeVideo {
   }
   async run(){
     try {
-      await Promise.all([this.worker(),this.worker()])
+      await Promise.all(Array.from({length:this.concurrency ?? 2},()=>this.worker()))
     } catch {
       if(this.life.signal.aborted) return
       this.warning='任务中断，已保存的部分可以继续使用'

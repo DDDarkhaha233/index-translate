@@ -140,13 +140,23 @@ export async function cachedCues(video,cfg){
   const latest=slots.reduce((a,b)=>(a.updated||0)>(b.updated||0)?a:b)
   return slots.filter(b=>compatible(b,latest)).flatMap(b=>b.rows)
 }
-export async function writeBlock(scope,block){
+export async function writeBlock(scope,block,keepExisting=false){
   const {id,start,end,rows,engine}=block
   if(!validBlock(block)) return false
   const {video,variant,duration,track}=scope
-  await access('readwrite',s=>s.put({video,variant,duration,track,id,start,end,engine,updated:Date.now(),
-    rows:rows.map(({start,end,source,target})=>({start,end,source,target}))}))
+  const item={video,variant,duration,track,id,start,end,engine,updated:Date.now(),
+    rows:rows.map(({start,end,source,target})=>({start,end,source,target}))}
+  await access('readwrite',s=>{
+    if(!keepExisting) return s.put(item)
+    // A live translation may have committed the same slot while ASR was running.
+    const existing=s.get([video,variant,id])
+    existing.onsuccess=()=>{if(!existing.result || !compatible(existing.result,scope)) s.put(item)}
+    return existing
+  })
   return true
+}
+export function episodeBlocks(video){
+  return access('readonly',s=>s.getAll(prefix(video)))
 }
 export async function counts(video){
   const [here,total]=await Promise.all([

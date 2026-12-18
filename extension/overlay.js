@@ -219,52 +219,6 @@
     sync()
   }
   chrome.runtime.onMessage.addListener((m,sender,reply)=>{
-    if(m.op==='queueInit'){
-      end()
-      const player=findVideo()
-      if(!player){reply({});return}
-      cfg=m.cfg
-      path=pageKey()
-      history=new Map()
-      whole=cache=preview=null
-      latest=0
-      const token=jobId=m.jobId
-      const call=(item,track,block)=>chrome.runtime.sendMessage({
-        to:'worker',op:'queueCache',token,p:item.p,duration:track.duration,track:track.asset,block
-      })
-      import(chrome.runtime.getURL('queue.mjs')).then(({EpisodeQueue})=>{
-        if(token!==jobId || pageKey()!==path){reply({});return}
-        ahead=new EpisodeQueue({
-          href:location.href,items:m.items,cfg,api:globalThis.tingyiAPI,
-          load:call,
-          store:async(item,track,block)=>{
-            if(!running || jobId!==token || pageKey()!==path) return false
-            return !!(await call(item,track,block).catch(()=>null))?.saved
-          },
-          report:progress=>{
-            if(!running || token!==jobId) return
-            whole=progress
-            chrome.runtime.sendMessage({to:'worker',op:'wholeProgress',token,progress}).catch(()=>{
-              if(token===jobId) end()
-            })
-          }
-        })
-        player.pause()
-        reply({ok:true})
-      }).catch(()=>reply({}))
-      return true
-    }
-    if(m.op==='queueRun' && ahead?.run){
-      running=true
-      timer=setInterval(()=>{
-        if(pageKey()===path && chrome.runtime?.id) return
-        end()
-        if(chrome.runtime?.id) chrome.runtime.sendMessage({to:'worker',op:'stop'}).catch(()=>{})
-      },600)
-      ahead.run()
-      reply({ok:true})
-      return
-    }
     if(m.op==='init') {
       end()
       const v=findVideo()

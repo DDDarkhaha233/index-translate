@@ -6,15 +6,20 @@ export function queueNote(q){
   const failed=q.results.filter(r=>r.state==='failed')
   const fields=['已缓存 '+(q.done-q.failed)+' 集']
   if(q.stage==='running') fields.push(q.segmentTotal?'本集 '+q.segments+' / '+q.segmentTotal+' 段':'正在读取音轨')
+  if(q.stage==='waiting') fields.push('等待重试')
   if(failed.length) fields.push('未完成 '+failed.slice(0,4).map(r=>'P'+r.p).join('、')+(failed.length>4?' 等':''))
   if(q.echoOnly) fields.push('Echo 初译 '+q.echoOnly+' 段')
   return fields.join(' · ')
 }
 
-export function setupQueue({tab,video,cfg,send,history,onReturn}){
+export function setupQueue({tab,video,cfg,send,onReturn}){
   const series=seriesOf(video)
   const all=$('allEpisodes'),run=$('runQueue'),panel=$('episodes')
   let items=[],busy=false,running=false,timer
+  function describe(name,settings){
+    $('queueSeries').textContent=name || ''
+    $('queueConfig').textContent=(langs[settings.src] || '自动 · 中英')+' → '+langs[settings.target]+' · '+(settings.model==='echo'?'Echo 直译':settings.model)
+  }
   const chosen=()=>items.filter(i=>!i.box.disabled && i.box.checked)
   function message(text,warn=false){
     $('queueMessage').textContent=text
@@ -56,7 +61,8 @@ export function setupQueue({tab,video,cfg,send,history,onReturn}){
       box.disabled=box.checked=true
       const result=results.get(p)
       status.textContent=result ? (result.state==='failed'?result.reason:'已缓存') :
-        p===q.current ? (q.segmentTotal?q.segments+' / '+q.segmentTotal+' 段':'读取音轨') : '等待中'
+        q.stage==='stopped' || q.stage==='partial' ? '未完成' :
+        p===q.current && q.stage==='running' ? (q.segmentTotal?q.segments+' / '+q.segmentTotal+' 段':'读取音轨') : '等待中'
       status.className=result?.state==='failed'?'problem':result?'done':''
     }
     all.checked=true
@@ -64,27 +70,39 @@ export function setupQueue({tab,video,cfg,send,history,onReturn}){
     all.indeterminate=false
     $('queueCount').textContent='已处理 '+q.done+' / '+q.total+' 集 · '+q.percent+'%'
     $('queueNote').textContent=queueNote(q)
-    message(q.warning || '可关闭弹窗，请保留原视频页，避免刷新或切集。',!!q.warning)
+    message(q.warning || '可关闭原视频页或继续看视频。重启浏览器后会自动续译。',!!q.warning)
     run.classList.add('stop')
     run.textContent='停止分集翻译并保留进度'
     run.disabled=false
     timer=setTimeout(()=>task(load),1000)
   }
   async function load(){
-    const s=await send('state')
-    if(s.whole?.queue && s.tabId===tab.id && s.series===series){
+    const s=await send('queueState')
+    if(s.whole && ['running','waiting'].includes(s.whole.stage)){
+      describe(s.series,s.cfg)
       showRunning(s.whole,s.episodes)
       return
     }
+    if(s.whole && (!series || (running && s.series!==series))){
+      describe(s.series,s.cfg)
+      showRunning(s.whole,s.episodes)
+      clearTimeout(timer)
+      run.classList.remove('stop')
+      run.disabled=true
+      run.textContent=s.whole.stage==='complete'?'分集翻译已完成':'已保留翻译进度'
+      message(s.whole.warning || '如需选择其他分集，请回到对应视频页打开分集翻译。')
+      running=false
+      return
+    }
+    describe(series,cfg)
     running=false
     run.classList.remove('stop')
     run.disabled=all.disabled=true
     run.textContent='开始批量翻译'
-    if(s.doc) throw Error('请先返回主面板，停止当前任务。')
     if(!series || tab.incognito) throw Error('请在普通窗口打开多分集视频。')
-    const [result,h]=await Promise.all([send('episodeList',{tabId:tab.id,series,cfg}),history(false)])
+    const result=await send('episodeList',{tabId:tab.id,series,cfg})
     if(result.error) throw Error(result.error)
-    const last=h?.variant===variantKey(cfg) && h.whole?.queue ? h.whole:null
+    const last=s.series===series && variantKey(s.cfg)===variantKey(cfg) ? s.whole:null
     const results=new Map(last?.results.map(r=>[r.p,r]) || [])
     const previous=new Set(last?.selected || [])
     items=result.items
@@ -101,7 +119,7 @@ export function setupQueue({tab,video,cfg,send,history,onReturn}){
     $('queueNote').textContent=last ? queueNote(last) : '跳过完整缓存和本地 SRT，部分缓存只补缺失片段。'
     update()
     message(last?.warning || (items.every(i=>i.box.disabled)?'当前设置下所有分集都已有字幕。':
-      '按集号依次处理。未缓存的音频将发送至 B 站模型。启动后请保留原视频页。'),!!last?.warning)
+      '未缓存的音频会发送至 B 站模型。关页后继续，重启浏览器自动续译。首次使用请允许后台站点访问。'),!!last?.warning)
   }
   async function task(fn){
     if(busy || panel.hidden) return
@@ -115,8 +133,7 @@ export function setupQueue({tab,video,cfg,send,history,onReturn}){
   $('queue').onclick=()=>{
     $('home').hidden=true
     panel.hidden=false
-    $('queueSeries').textContent=series || ''
-    $('queueConfig').textContent=(langs[cfg.src] || '自动 · 中英')+' → '+langs[cfg.target]+' · '+(cfg.model==='echo'?'Echo 直译':cfg.model)
+    describe(series,cfg)
     $('queueNote').textContent='正在核对分集与本地字幕…'
     $('queueCount').textContent=''
     message('')
@@ -137,9 +154,16 @@ export function setupQueue({tab,video,cfg,send,history,onReturn}){
   }
   run.onclick=()=>task(async()=>{
     if(running){
-      await send('stop',{tabId:tab.id})
+      const stopped=await send('queueStop')
+      if(stopped.error) throw Error(stopped.error)
     } else {
       const selection=chosen().map(({p,cid})=>({p,cid}))
+      const origins=chrome.runtime.getManifest().optional_host_permissions
+      const granted=await chrome.permissions.request({origins}).catch(()=>false)
+      if(!granted){
+        update()
+        throw Error('未授予后台站点权限。可重新点击授权，边看边译仍然可用。')
+      }
       message('正在核对缓存并启动…')
       const result=await send('queueStart',{tabId:tab.id,cfg,series,selection})
       if(result.error){update();throw Error(result.error)}

@@ -2,7 +2,7 @@ import {defaults,supported,langs,srt} from './common.mjs'
 import {variantKey,videoId} from './cache.mjs'
 import {readSrt} from './srt.mjs'
 import {setupTransfer} from './transfer.mjs'
-import {setupQueue,queueNote} from './queue-panel.mjs'
+import {setupQueue} from './queue-panel.mjs'
 const $=id=>document.getElementById(id)
 const send=(op,fields={})=>chrome.runtime.sendMessage({to:'worker',op,...fields})
 const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
@@ -14,13 +14,14 @@ for(const [value,name] of Object.entries(langs)) $('target').add(new Option(name
 const modes=document.querySelectorAll('[data-mode]')
 let active=false,lock=false,last,error=''
 let batchRunning=false
+let background=false,hasJob=false
 let usingSrt=false,preferOnline=false
 let stats={},confirming=null,clearTimer
 function cacheControls(){
   $('cache').disabled=active || tab.incognito
   $('cache').checked=cfg.cache && !tab.incognito
   $('forget').disabled=active || !stats.here
-  $('clearAll').disabled=active || !stats.total
+  $('clearAll').disabled=active || background || tab.incognito || (!stats.total && !hasJob)
   $('removeSrt').hidden=!stats.imported
   $('removeSrt').disabled=active
   $('removeSrt').textContent=confirming==='srt'?'确认移除？':'移除 SRT'
@@ -28,7 +29,8 @@ function cacheControls(){
   $('clearAll').textContent=confirming==='all'?'确认清空全部？':'清空全部'
   $('cacheStats').textContent=tab.incognito ? '无痕浏览不保存字幕' : stats.error ? '缓存读取失败' :
     '此分集 '+(stats.here||0)+' 项 · 本机共 '+(stats.total||0)+' 项（含静音段及 SRT）'
-  $('cacheTip').textContent=active ? '停止后可以管理缓存。' : confirming==='srt'?'仅移除此分集导入的 SRT，保留听译缓存。':'清理分集或全部缓存会一并移除导入的字幕。'
+  $('cacheTip').textContent=active ? '停止后可以管理缓存。' : confirming==='srt'?'仅移除此分集导入的 SRT，保留听译缓存。':
+    background?'已启动的分集任务会继续缓存。清空全部前请先停止后台任务。':'清理分集或全部缓存会一并移除导入的字幕。'
 }
 async function readStats(){
   stats=await send('cacheInfo',{tabId:tab.id,cfg})
@@ -50,7 +52,7 @@ async function clearCache(which){
   }
   cancelConfirm()
   const result=await send('cacheClear',{tabId:tab.id,which,video})
-  if(result.error) error='清理失败，请重新打开面板'
+  if(result.error) error=result.error
   else {stats=result;error=''}
   await refresh()
 }
@@ -81,9 +83,14 @@ function paint(){
 }
 async function refresh(){
   if(lock || $('home').hidden) return
-  const [s,raw]=await Promise.all([send('state'),valid ? history(false) : null])
+  const [s,raw,bg]=await Promise.all([send('state'),valid ? history(false) : null,send('queueState')])
+  const wasRunning=background
+  hasJob=!!bg.whole
+  background=['running','waiting'].includes(bg.whole?.stage)
+  $('queue').textContent=background ? (bg.whole.stage==='waiting'?'后台等待':'后台 '+bg.whole.percent+'%'):'分集翻译'
+  $('queue').title=background ? bg.series+' · 分集翻译进度与停止控制':'选择多个分集，逐集翻译并缓存'
   if(lock) return
-  if(active && !s.doc) await readStats()
+  if((active && !s.doc) || (wasRunning && !background)) await readStats()
   if(lock) return
   active=!!s.doc
   const other=active && tab.id!==s.tabId
@@ -108,19 +115,18 @@ async function refresh(){
   $('import').title=active?'请先停止当前任务':stats.imported?'替换本集已导入的字幕，保留在线听译缓存':'导入本地字幕并绑定当前分集'
   $('whole').hidden=batchRunning || other || usingSrt
   $('whole').disabled=!here
-  $('whole').textContent=!batch || batch.queue?'一键翻译整片':batch.stage==='complete'?'已缓存整片':'继续翻译整片'
-  if(!batch?.queue && batch?.stage==='complete') $('whole').disabled=true
+  $('whole').textContent=!batch?'一键翻译整片':batch.stage==='complete'?'已缓存整片':'继续翻译整片'
+  if(batch?.stage==='complete') $('whole').disabled=true
   $('batch').hidden=!batch
   if(batch){
-    $('phase').textContent=batch.queue ? {running:'正在翻译 P'+batch.current,complete:'分集已缓存',partial:'部分未完成',stopped:'已保留进度'}[batch.stage] :
-      {running:'后台翻译中',complete:'整片已缓存',partial:'部分未完成',stopped:'翻译已停止'}[batch.stage]
-    $('fraction').textContent=batch.done+' / '+batch.total+(batch.queue?' 集':' 段')+' · '+batch.percent+'%'
+    $('phase').textContent={running:'后台翻译中',complete:'整片已缓存',partial:'部分未完成',stopped:'翻译已停止'}[batch.stage]
+    $('fraction').textContent=batch.done+' / '+batch.total+' 段 · '+batch.percent+'%'
     $('bar').value=batch.percent
-    $('batchNote').textContent=batch.queue ? queueNote(batch) : '复用 '+batch.restored+' 段 · 新存 '+(batch.done-batch.restored)+' 段'+
+    $('batchNote').textContent='复用 '+batch.restored+' 段 · 新存 '+(batch.done-batch.restored)+' 段'+
       (batch.echoOnly?' · Echo 初译 '+batch.echoOnly+' 段':'')+(batch.failed?' · 失败 '+batch.failed+' 段':'')
   }
   document.body.classList.toggle('live',active)
-  $('toggle').textContent=batchRunning?(batch.queue?'停止分集翻译并保留进度':'停止整片翻译并保留进度'):other?'停止另一页的听译':
+  $('toggle').textContent=batchRunning?'停止整片翻译并保留进度':other?'停止另一页的听译':
     usingSrt?(active?'停止显示':'显示本地字幕'):active?'停止听译':'开始听译'
   $('toggle').disabled=!active && !valid
   $('status').textContent=active?(s.sync?s.progress:'采集 · '+(s.busy?'处理中':s.progress)):'未开启'
@@ -138,8 +144,8 @@ async function refresh(){
   last=usingSrt && raw?.imported ? raw.last : h?.last
   paint()
   if(batch){
-    $('engine').textContent=(other?'另一标签页 · ':'')+(batch.queue?'分集翻译':'整片翻译')
-    $('count').textContent=other?'':batch.queue?'已处理 '+batch.done+' 集':(h?.count||0)+' 段有字幕'
+    $('engine').textContent=(other?'另一标签页 · ':'')+'整片翻译'
+    $('count').textContent=other?'':(h?.count||0)+' 段有字幕'
   }
 }
 function change(){
@@ -209,7 +215,7 @@ $('save').onclick=async()=>{
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
-setupQueue({tab,video,cfg,send,history,onReturn:async()=>{
+setupQueue({tab,video,cfg,send,onReturn:async()=>{
   error=''
   await readStats()
   await refresh()

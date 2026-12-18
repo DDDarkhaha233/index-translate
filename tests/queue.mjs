@@ -64,3 +64,27 @@ test('写入异常时停止队列，避免继续上传无处保存的音频',asy
   assert.equal(q.results[1].state,'failed')
   assert.match(q.warning,/缓存异常/)
 })
+test('重启后先跳过已完成的分集，再逐段补缺，后台最多同时识别一段',async()=>{
+  let busy=0,peak=0
+  const {q,seen,written}=mock({
+    check:async item=>item.p===1,
+    recognize:async()=>{
+      peak=Math.max(peak,++busy)
+      await new Promise(resolve=>setImmediate(resolve))
+      busy--
+      return {rows:[],engine:''}
+    }
+  })
+  await q.run()
+  assert.deepEqual(seen,[2,3])
+  assert.deepEqual(written,[[2,1],[3,0],[3,1]])
+  assert.equal(peak,1)
+  assert.equal(q.status().whole.skipped,1)
+})
+test('恢复时暂时无法核对分集会进入等待状态，不误报整组失败',async()=>{
+  const {q,seen}=mock({check:async()=>{throw Object.assign(Error(),{retry:true})}})
+  await q.run()
+  assert.equal(q.status().whole.stage,'waiting')
+  assert.equal(q.status().whole.failed,0)
+  assert.deepEqual(seen,[])
+})

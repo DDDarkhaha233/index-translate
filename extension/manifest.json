@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
   "name": "听译 · B 站双语字幕",
-  "version": "1.6.0",
-  "description": "B 站双语字幕。支持边看边译、整片和分集批量翻译、本地缓存、批量导入导出 SRT 字幕。",
+  "version": "1.6.1",
+  "description": "B 站双语字幕。支持边看边译、后台分集翻译、重启续译和 SRT 批量导入导出。",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "scripting", "tabCapture", "offscreen", "storage"],
+  "permissions": ["activeTab", "scripting", "tabCapture", "offscreen", "storage", "alarms", "declarativeNetRequestWithHostAccess"],
+  "optional_host_permissions": [
+    "https://api.bilibili.com/*", "https://index-translate.bilibili.com/*",
+    "https://*.bilivideo.com/*", "https://*.bilivideo.cn/*"
+  ],
   "web_accessible_resources": [{
-    "resources": ["ahead.mjs","whole.mjs","queue.mjs","dash.mjs","sources.mjs","common.mjs","cues.mjs","segments.mjs"],
+    "resources": ["ahead.mjs","whole.mjs","dash.mjs","sources.mjs","common.mjs","cues.mjs","segments.mjs"],
     "matches": ["https://www.bilibili.com/*","https://bilibili.com/*"]
   }],
   "background": {"service_worker": "worker.js", "type": "module"},

@@ -1,10 +1,10 @@
 import {supported} from './common.mjs'
 import {videoId,scopeFor,loadBlocks,writeBlock,counts,erase,coverage,cachedCues,readImported,saveImported,eraseImported,
-  seriesOf,seriesBlocks,episodeCache,variantKey} from './cache.mjs'
+  seriesOf,seriesBlocks,episodeCache} from './cache.mjs'
 import {parseSrt} from './srt.mjs'
 import {partFromUrl} from './sources.mjs'
 const runtime = chrome.runtime
-const exists = async () => (await runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT']})).length > 0
+import {exists,ensureDocument,closeIfIdle,registerRecovery,restoreJob,beginJob,stopJob,getJob,progress,running,badge} from './jobs.mjs'
 const send = (op,fields={}) => runtime.sendMessage({to:'audio',op,...fields})
 const overlay = (s,msg) => chrome.tabs.sendMessage(s.tabId,msg,{documentId:s.doc})
 async function state(detail=false) {
@@ -17,7 +17,7 @@ async function state(detail=false) {
     enqueue({op:'stop',tabId:ahead.tabId,doc:ahead.doc})
     return {}
   }
-  return await exists() ? await send('state') : {}
+  return await exists() ? await send('state').catch(()=>({})) : {}
 }
 let chain = Promise.resolve()
 
@@ -26,14 +26,11 @@ async function stop(s,reason='') {
   if(s.sync) await chrome.storage.session.remove('ahead')
   else await send('stop').catch(()=>{})
   await overlay(s,{op:'end',reason}).catch(()=>{})
-  await chrome.action.setBadgeText({text:''})
-  if(!s.sync) await chrome.offscreen.closeDocument().catch(()=>{})
+  await badge()
+  if(!s.sync) await closeIfIdle()
 }
 async function capture(s,cfg,timing,fallback,cache) {
-  if (!await exists()) await chrome.offscreen.createDocument({
-    url:'audio.html', reasons:['USER_MEDIA'],
-    justification:'获取用户开启的标签页音频，分段生成字幕并保留原声。'
-  })
+  await ensureDocument()
   const id = await chrome.tabCapture.getMediaStreamId({targetTabId:s.tabId})
   const response = await send('start',{...s,id,cfg,timing,ranges:coverage(cache.blocks)})
   if (response?.error || !response?.doc) throw Error(response?.error || '音频采集启动失败')
@@ -67,8 +64,15 @@ async function cacheMenu(m,sender,active){
   if(m.op==='cacheClear'){
     if(active.doc) throw Error('请先停止听译再清理')
     if(m.which!=='all' && (!['video','srt'].includes(m.which) || !video || video!==m.video)) throw Error('请在当前视频重新打开面板')
+    const job=await getJob()
+    const affectsJob=job && (m.which==='all' || job.episodes.some(i=>job.series+'/p'+i.p===video))
+    if(running(job) && affectsJob)
+      throw Error('请先停止该视频的后台分集翻译，再清理缓存。')
     if(m.which==='srt') await eraseImported(video)
-    else await erase(m.which==='all' ? null : video)
+    else {
+      await erase(m.which==='all' ? null : video)
+      if(affectsJob) await chrome.storage.local.remove('batchJob')
+    }
     await chrome.action.setBadgeText({tabId:tab.id,text:null})
     await chrome.tabs.sendMessage(tab.id,{op:'cacheCleared'},{frameId:0}).catch(()=>{})
   }
@@ -77,19 +81,6 @@ async function cacheMenu(m,sender,active){
   const imported=stats.here ? (await readImported(video)).length : 0
   return {...stats,video,available,imported}
 }
-async function queueCache(m,sender){
-  const {ahead:s}=await chrome.storage.session.get('ahead')
-  const item=s?.episodes?.find(e=>e.p===m.p)
-  if(!item || sender.documentId!==s.doc || sender.tab?.id!==s.tabId || sender.tab.incognito ||
-    m.token!==s.jobId || seriesOf(videoId(sender.url))!==s.series ||
-    !Number.isFinite(m.duration) || Math.abs(m.duration-item.duration)>=1.6 ||
-    /^\d+/.exec(m.track)?.[0]!==item.cid) throw Error('分集任务已变化')
-  const scope={video:s.series+'/p'+item.p,variant:s.variant,duration:m.duration,track:m.track}
-  if(m.block) return {saved:await writeBlock(scope,m.block)}
-  if((await readImported(scope.video)).length) return {skip:true}
-  return {blocks:(await loadBlocks(scope)).filter(b=>typeof b.id==='number')}
-}
-
 async function episodes(m,sender,active){
   if(sender.url!==runtime.getURL('popup.html')) throw Error('请从听译面板操作。')
   const tab=await chrome.tabs.get(m.tabId)
@@ -97,7 +88,7 @@ async function episodes(m,sender,active){
   if(!tab.active || !series || series!==m.series || tab.incognito || !partFromUrl(tab.url))
     throw Error('请在普通窗口打开 BV 或 av 视频播放页。')
   if(!m.cfg.cache) throw Error('请先开启「自动保存并复用字幕」。')
-  if(active.doc) throw Error('请先停止当前任务。')
+  if(running(await getJob())) throw Error('已有后台分集任务在运行。')
   const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:async()=>{
     try {
       const {episodeList}=await import(chrome.runtime.getURL('sources.mjs'))
@@ -115,23 +106,13 @@ async function episodes(m,sender,active){
   if(chosen.length!==selected.size) throw Error('分集列表已变化，请重新选择。')
   const todo=chosen.filter(e=>!e.local && !e.complete)
   if(!todo.length) throw Error('所选分集已有字幕，无需重复翻译。')
-  const s={tabId:tab.id,doc:frame.documentId,sync:true,series,jobId:crypto.randomUUID(),
-    variant:variantKey(m.cfg),episodes:todo.map(({p,cid,duration})=>({p,cid,duration}))}
-  await chrome.action.setBadgeText({tabId:tab.id,text:null})
-  await chrome.scripting.executeScript({target:{tabId:tab.id,documentIds:[s.doc]},files:['api.js','overlay.js']})
-  try {
-    const response=await overlay(s,{op:'queueInit',cfg:m.cfg,jobId:s.jobId,items:todo})
-    if(!response?.ok) throw Error('请等待播放器加载完成后重试。')
-    await chrome.storage.session.set({ahead:s})
-    await chrome.action.setBadgeBackgroundColor({color:'#006956'})
-    await chrome.action.setBadgeText({text:'0%'})
-    const started=await overlay(s,{op:'queueRun'})
-    if(!started?.ok) throw Error('无法启动分集翻译，请刷新视频页。')
-    return {started:true}
-  } catch(e){await stop(s);throw e}
+  return beginJob(series,m.cfg,todo,!!active.doc)
 }
 async function control(m,sender) {
   const active = await state()
+  if(m.op==='recoverQueue' && !sender.id) return restoreJob(!!active.doc)
+  if(m.op==='queueProgress') return progress(m,sender,!!active.doc)
+  if(m.op==='queueStop' && sender.url===runtime.getURL('popup.html')) return stopJob(!!active.doc)
   if(m.op==='episodeList' || m.op==='queueStart') return episodes(m,sender,active)
   if(m.op==='wholeProgress'){
     if(!m.token || m.token!==active.jobId || active.doc!==sender.documentId) return {}
@@ -140,8 +121,7 @@ async function control(m,sender) {
       await chrome.action.setBadgeText({text:p.percent+'%'})
     } else {
       const complete=p.stage==='complete'
-      await stop(active,p.queue ? (complete?'分集翻译已完成，字幕已缓存':'部分分集未完成，已保留进度') :
-        complete?'整片字幕已保存 · 可开始听译或导出 SRT':'部分字幕已保存 · 可继续翻译')
+      await stop(active,complete?'整片字幕已保存 · 可开始听译或导出 SRT':'部分字幕已保存 · 可继续翻译')
       await chrome.action.setBadgeText({tabId:active.tabId,text:complete?'完成':'续译'}).catch(()=>{})
     }
     return {}
@@ -228,7 +208,7 @@ runtime.onMessage.addListener((m,sender,reply)=>{
   if(m.to !== 'worker') return
   let task
   if(m.op === 'state') task = state(true)
-  else if(m.op==='queueCache') task=queueCache(m,sender)
+  else if(m.op==='queueState' && sender.url===runtime.getURL('popup.html')) task=getJob()
   else if(m.op==='cacheWrite') task=cacheWrite(m,sender)
   else if(m.op === 'push') task = overlay(m,m.data).catch(()=>{
     enqueue({op:'stop',tabId:m.tabId,doc:m.doc})
@@ -242,3 +222,4 @@ chrome.tabs.onUpdated.addListener((tabId,change)=>{
   if(change.status==='loading') chrome.action.setBadgeText({tabId,text:null}).catch(()=>{})
   if(change.status==='loading' || (change.url && !supported(change.url))) enqueue({op:'stop',tabId})
 })
+registerRecovery(enqueue)

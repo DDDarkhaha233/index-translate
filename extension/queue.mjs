@@ -2,11 +2,10 @@ import {WholeVideo} from './whole.mjs'
 import {openEpisode} from './dash.mjs'
 import {transcribe} from './ahead.mjs'
 
-// The queue lives in the isolated world of the original video tab. There is
-// only one WholeVideo at a time. Each one owns its decoder, cache and abort signal.
+// One episode and one block at a time, leaving capacity for foreground playback.
 export class EpisodeQueue {
-  constructor({items,cfg,api,load,store,report,open=openEpisode,recognize=transcribe,href}){
-    Object.assign(this,{items,cfg,api,load,store,report,open,recognize,href})
+  constructor({items,cfg,api,load,store,report,open=openEpisode,recognize=transcribe,href,check}){
+    Object.assign(this,{items,cfg,api,load,store,report,open,recognize,href,check})
     this.results=[]
     this.stage='running'
     this.echoOnly=0
@@ -43,6 +42,13 @@ export class EpisodeQueue {
       this.emit()
       let result
       try {
+        const skip=await this.check?.(item,signal)
+        signal.throwIfAborted()
+        if(skip){
+          this.results.push({p:item.p,state:'skipped'})
+          this.item=null
+          continue
+        }
         const track=await this.open(this.href,item,signal)
         signal.throwIfAborted()
         const cached=await this.load(item,track)
@@ -51,7 +57,7 @@ export class EpisodeQueue {
         if(cached.skip) result={state:'skipped'}
         else {
           const job=this.current=new WholeVideo({
-            cfg:this.cfg,api:this.api,life:this.life,track,transcribe:this.recognize,
+            cfg:this.cfg,api:this.api,life:this.life,track,transcribe:this.recognize,concurrency:1,
             report:()=>this.emit(),
             store:(id,rows,engine,start,end)=>this.store(item,track,{id,rows,engine,start,end})
           })
@@ -60,11 +66,14 @@ export class EpisodeQueue {
           signal.throwIfAborted()
           this.echoOnly+=job.echoOnly
           if(job.storageFailed) throw Object.assign(Error('本地缓存写入失败'),{storage:true})
+          if(job.stage!=='complete' && globalThis.navigator?.onLine===false)
+            throw Object.assign(Error('等待网络恢复'),{retry:true})
           result=job.stage==='complete' ? {state:job.restored===job.total?'skipped':'complete'} :
             {state:'failed',reason:'部分片段未完成'}
         }
       } catch(e) {
         if(signal.aborted) return
+        if(e.retry) {this.stage='waiting';this.warning='网络暂不可用，将自动重试';this.emit();return}
         if(e.storage) this.warning='缓存异常，已暂停后续分集，请检查浏览器存储空间。'
         result={state:'failed',reason:e.storage?'缓存读写失败':'音轨不可用或读取失败'}
       } finally {
