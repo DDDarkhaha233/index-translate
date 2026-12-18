@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>听译 · B 站双语字幕</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="48.png" width="34" height="34" alt=""><h1>听译</h1><span class="tag">B 站字幕</span><span id="status">连接中</span></header>
+  <section>
+    <div class="meta"><i></i><span id="engine">字幕预览</span><span id="count"></span></div>
+    <div id="preview"><strong id="translation"></strong><div id="original"></div></div>
+    <div id="batch" hidden>
+      <div class="meter"><span id="phase"></span><span id="fraction"></span></div>
+      <progress id="bar" max="100" value="0"></progress>
+      <div id="batchNote"></div>
+    </div>
+  </section>
+  <div class="lang">
+    <label>视频语音<select id="src"><option value="auto">自动 · 中英</option><option value="en">英语</option><option value="zh">中文</option></select></label>
+    <button id="swap" title="交换中英文" aria-label="交换中英文">⇄</button>
+    <label>翻译为<select id="target"></select></label>
+  </div>
+  <label class="model">翻译模型<select id="model">
+    <option value="35B-A3B">Index-Translate 35B-A3B</option>
+    <option value="9B">Index-Translate 9B</option>
+    <option value="2B">Index-Translate 2B</option>
+    <option value="echo">Index-Echo 2B 直译</option>
+  </select></label>
+  <label class="model timing">字幕同步<select id="timing">
+    <option value="sync">提前翻译 · 等字幕再播放</option>
+    <option value="continuous">提前翻译 · 保持播放</option>
+    <option value="live">实时采集 · 适合直播</option>
+  </select></label>
+  <div id="explain"></div>
+  <div class="modes" role="group" aria-label="字幕内容">
+    <button data-mode="both">双语</button><button data-mode="source">只看原文</button><button data-mode="target">只看译文</button>
+  </div>
+  <details>
+    <summary>字幕样式</summary>
+    <label>字号<input id="size" type="range" min="15" max="38"><output id="px"></output></label>
+    <label>底部距离<input id="bottom" type="range" min="6" max="78"><output id="percent"></output></label>
+  </details>
+  <details id="library">
+    <summary>本地字幕缓存 <span id="localStatus"></span></summary>
+    <label><input id="cache" type="checkbox"> 自动保存并复用字幕</label>
+    <div id="cacheStats"></div>
+    <div class="tools">
+      <button id="forget" disabled>清除此分集</button>
+      <button id="clearAll" disabled>清空全部</button>
+    </div>
+    <div id="cacheTip" role="status"></div>
+  </details>
+  <p id="hint" role="status"></p>
+  <div class="actions">
+    <button id="toggle" disabled>开始听译</button>
+    <button id="whole" disabled title="暂停视频，按本集完整音轨生成字幕并缓存">一键翻译整片</button>
+  </div>
+  <footer><span>未缓存的片段将发送至 <a href="https://index-translate.bilibili.com/site/home.html" target="_blank" rel="noopener">B 站模型</a><br>整片翻译会暂停视频，请保留视频页。</span>
+    <button id="save" disabled>↓ 导出 SRT</button></footer>
+  <script type="module" src="popup.mjs"></script>
+</body>
+</html>

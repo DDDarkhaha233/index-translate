@@ -1,0 +1,110 @@
+import {supported} from './common.mjs'
+
+// Only store IDs and caption text. Tracking parameters, CDN URLs, cookies and
+// titles never become part of the persistent key.
+export function videoId(url){
+  if(!supported(url)) return null
+  const {hostname,pathname,searchParams:q}=new URL(url)
+  if(hostname==='live.bilibili.com') return null
+  const ep=pathname.match(/^\/(bangumi|cheese)\/play\/(ep\d+)(?:\/|$)/)
+  if(ep) return ep[1]+'/'+ep[2]
+  const video=pathname.match(/^\/video\/((?:BV[\w-]+|av\d+))(?:\/|$)/)?.[1]
+  const bvid=video || q.get('bvid') || (q.get('aid') && 'av'+q.get('aid'))
+  if(!/^(BV[\w-]+|av\d+)$/.test(bvid)) return null
+  const part=Number(q.get('p') || 1)
+  return Number.isSafeInteger(part) && part>0 ? bvid+'/p'+part : null
+}
+
+export function scopeFor(tab,cfg,timing){
+  if(tab.incognito || cfg.cache===false || !Number.isFinite(timing.duration) || timing.duration<=0) return null
+  const video=videoId(tab.url)
+  if(!video) return null
+  const variant=variantKey(cfg)
+  return {video,variant,duration:timing.duration,track:timing.track || ''}
+}
+export function variantKey(cfg){
+  return ['v1',cfg.src,cfg.target,cfg.model].join(':')
+}
+export function compatible(item,scope){
+  if(Math.abs(item.duration-scope.duration)>1.5 || (item.track && scope.track && item.track!==scope.track)) return false
+  return validBlock(item)
+}
+export function validBlock({id,start,end,rows,engine}){
+  if(!Number.isFinite(start) || start<0 || !Number.isFinite(end) || end<=start || end-start>40) return false
+  if(typeof id==='number'){
+    if(!Number.isInteger(id) || id<0 || Math.abs(id*8-start)>1.01 || end>(id+1)*8+1.01) return false
+  } else if(typeof id!=='string' || !/^capture-\d+$/.test(id)) return false
+  if(!Array.isArray(rows) || rows.length>300 || !['','Index-Echo','Index-Translate'].includes(engine)) return false
+  return rows.every(r=>typeof r.source==='string' && r.source.trim() && typeof r.target==='string' && r.target.trim()
+    && r.source.length<8192 && r.target.length<8192 && Number.isFinite(r.start) && Number.isFinite(r.end)
+    && r.start>=start-.01 && r.end<=end+.01 && r.end>r.start)
+}
+
+let connection
+function open(){
+  if(!connection) connection=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('tingyi-subtitles',1)
+    request.onupgradeneeded=()=>request.result.createObjectStore('blocks',{keyPath:['video','variant','id']})
+    request.onsuccess=()=>{
+      const db=request.result
+      db.onversionchange=()=>{db.close();connection=null}
+      db.onclose=()=>{connection=null}
+      resolve(db)
+    }
+    request.onerror=()=>{connection=null;reject(request.error)}
+  })
+  return connection
+}
+async function access(mode,operation){
+  const db=await open()
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('blocks',mode)
+    const request=operation(tx.objectStore('blocks'))
+    tx.oncomplete=()=>resolve(request.result)
+    tx.onabort=()=>reject(tx.error || Error('字幕缓存事务失败'))
+  })
+}
+const prefix=(...keys)=>IDBKeyRange.bound(keys,[...keys,[]],false,true)
+export async function loadBlocks(scope){
+  const data=await access('readonly',s=>s.getAll(prefix(scope.video,scope.variant)))
+  return data.filter(item=>compatible(item,scope)).map(({id,start,end,rows,engine})=>({id,start,end,rows,engine}))
+}
+// A closed/reloaded page has no in-memory history. Let the user export the
+// latest compatible set of DASH cues without fetching any media or calling ASR.
+export async function cachedCues(video,cfg){
+  const blocks=await access('readonly',s=>s.getAll(prefix(video,variantKey(cfg))))
+  const slots=blocks.filter(b=>typeof b.id==='number' && validBlock(b))
+  if(!slots.length) return []
+  const latest=slots.reduce((a,b)=>(a.updated||0)>(b.updated||0)?a:b)
+  return slots.filter(b=>compatible(b,latest)).flatMap(b=>b.rows)
+}
+export async function writeBlock(scope,block){
+  const {id,start,end,rows,engine}=block
+  if(!validBlock(block)) return false
+  const {video,variant,duration,track}=scope
+  await access('readwrite',s=>s.put({video,variant,duration,track,id,start,end,engine,updated:Date.now(),
+    rows:rows.map(({start,end,source,target})=>({start,end,source,target}))}))
+  return true
+}
+export async function counts(video){
+  const [here,total]=await Promise.all([
+    video ? access('readonly',s=>s.count(prefix(video))) : 0,
+    access('readonly',s=>s.count())
+  ])
+  return {here,total}
+}
+export function erase(video){
+  return access('readwrite',s=>video ? s.delete(prefix(video)) : s.clear())
+}
+
+// Timeline used when the player only supports tab capture. Bridge tiny timing
+// gaps between independent capture chunks without swallowing unprocessed speech.
+export function coverage(blocks){
+  const ranges=[]
+  for(const {start,end} of [...blocks].sort((a,b)=>a.start-b.start)){
+    const prev=ranges.at(-1)
+    if(prev && start<=prev[1]+.35) prev[1]=Math.max(prev[1],end)
+    else ranges.push([start,end])
+  }
+  return ranges
+}
