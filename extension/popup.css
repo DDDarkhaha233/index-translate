@@ -2,7 +2,7 @@
 body{width:372px;margin:0;padding:15px 20px 12px;color:#173432;background:#fbfcfa;font:13px/1.5 "Microsoft YaHei",sans-serif}
 header,footer,.meta,.lang,.model,details label,.modes{display:flex;align-items:center}
 h1{font-size:21px;letter-spacing:1px;margin:0 9px}
-.tag,#status{font-size:12px;color:#617570}
+#status{font-size:12px;color:#617570}
 #status{margin-left:auto;display:flex;align-items:center;gap:6px}
 #status:before{content:"";background:#a3b2ac;width:7px;height:7px;border-radius:50%}
 .live #status:before{background:#029c7a;box-shadow:0 0 0 3px #ddf7ed}
@@ -63,3 +63,29 @@ body:has(#library[open]) section{display:none}
 #bar::-webkit-progress-value{background:#80e4c4;transition:width .3s}
 body:has(#batch:not([hidden])) #preview{display:none}
 body:has(#batch:not([hidden])) .meta{font-size:11px}
+#parts,#back{padding:5px 9px;border-radius:8px;color:#00664f;background:#e4f3ed;font-size:12px;font-weight:600}
+#transfer:not([hidden]){display:flex;flex-direction:column;height:560px}
+#transfer h2{font-size:18px;margin:0 0 0 12px}
+#series{margin-left:auto;max-width:145px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:#51756a;font-size:12px}
+#partSummary{margin:14px 0 8px;padding:13px 14px 12px;border-radius:14px;background:linear-gradient(115deg,#112d2e,#1c554e);color:#fff}
+#partSummary div,.pick,.part{display:flex;align-items:center;justify-content:space-between}
+#partCount{font-size:12px;color:#a8ecdb}
+#partNote{margin:6px 0 0;font-size:12px;color:#d0e6e0}
+#transfer label:not([hidden]){display:flex;align-items:center;gap:7px;cursor:pointer}
+#transfer input[type=checkbox]{width:15px;height:15px;margin:0}
+.pick{font-size:12px;color:#526961;min-height:42px;padding:0 4px}
+#transfer select{font-size:12px;height:30px}
+#partList{flex:1;overflow:auto;scrollbar-width:thin;min-height:0;padding:0 4px}
+.part{border-bottom:1px solid #e0ebe6;min-height:49px;gap:5px}
+.part label{flex:1;min-width:105px}
+.part b{font-size:14px;display:block}
+.part small{color:#537368;display:block;font-size:11px}
+.part select{max-width:182px}
+.part>span{color:#365f53;font-size:12px;text-align:right}
+.part .warn,#partMessage.warn{color:#9b531b}
+#partMessage{font-size:12px;margin:10px 0;color:#457062;overflow-wrap:anywhere}
+#partMessage:empty{margin:5px 0}
+#transfer .actions button{height:42px;border-radius:10px;font-weight:600}
+#chooseParts{border:1px solid #abcec0;color:#07694f}
+#processParts{background:#00785f;color:white}
+#transfer[aria-busy=true]{pointer-events:none;opacity:.8}

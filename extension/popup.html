@@ -6,7 +6,8 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header><img src="48.png" width="34" height="34" alt=""><h1>听译</h1><span class="tag">B 站字幕</span><span id="status">连接中</span></header>
+  <main id="home">
+  <header><img src="48.png" width="34" height="34" alt=""><h1>听译</h1><button id="parts" title="批量导出或导入当前视频各分集的 SRT 字幕">分集导入导出</button><span id="status">连接中</span></header>
   <section>
     <div class="meta"><i></i><span id="engine">字幕预览</span><span id="count"></span></div>
     <div id="preview"><strong id="translation"></strong><div id="original"></div></div>
@@ -66,6 +67,30 @@
     <input id="srtFile" type="file" accept=".srt" hidden>
     <button id="import" title="导入本地字幕并绑定当前分集">↑ 导入 SRT</button>
     <button id="save" disabled>↓ 导出 SRT</button></footer>
+  </main>
+  <div id="transfer" hidden>
+    <header><button id="back">‹ 返回</button><h2>分集字幕</h2><span id="series"></span></header>
+    <div id="partSummary">
+      <div><strong id="partTitle"></strong><span id="partCount"></span></div>
+      <p id="partNote"></p>
+    </div>
+    <div class="pick">
+      <label><input type="checkbox" id="allParts">全选</label>
+      <label id="format">字幕内容
+        <select id="partMode" aria-label="批量导出字幕内容">
+          <option value="both">双语</option><option value="source">只看原文</option><option value="target">只看译文</option>
+        </select>
+      </label>
+      <span id="incoming" hidden>已有本地字幕的分集默认不选</span>
+    </div>
+    <div id="partList"></div>
+    <p id="partMessage" role="status"></p>
+    <div class="actions">
+      <button id="chooseParts">导入 ZIP / SRT</button>
+      <input id="partFiles" type="file" multiple accept=".zip,.srt" hidden>
+      <button id="processParts" disabled>批量导出 ZIP</button>
+    </div>
+  </div>
   <script type="module" src="popup.mjs"></script>
 </body>
 </html>

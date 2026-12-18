@@ -1,12 +1,12 @@
 # 听译 · B 站双语字幕
 
-**[下载听译 v1.4.0（ZIP）](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.4.0/Tingyi-Bilibili-v1.4.0.zip)**　·　[最新 Release](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest)　·　[所有版本](https://github.com/DDDarkhaha233/tingyi-bilibili/releases)
+**[下载听译 v1.5.0（ZIP）](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.5.0/Tingyi-Bilibili-v1.5.0.zip)**　·　[最新 Release](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest)　·　[所有版本](https://github.com/DDDarkhaha233/tingyi-bilibili/releases)
 
-在 B 站看英文视频时，听译会提前识别接下来几秒的语音，跟着画面显示中英双语字幕。也可以暂停视频，让它在后台翻译整集。下次观看时可以直接复用本地字幕，也可以导出 SRT 文件。已有字幕文件？[直接导入本地 SRT](#导入本地字幕)，按分集保存并同步显示。
+在 B 站看英文视频时，听译会提前识别接下来几秒的语音，跟着画面显示中英双语字幕。也可以暂停视频，让它在后台翻译整集。下次观看时可以直接复用本地字幕，也可以导出 SRT 文件。已有字幕文件？[直接导入本地 SRT](#导入本地字幕)，按分集保存并同步显示。换设备时可以[一次打包多集字幕](#分集字幕批量导入导出)。
 
 适用于桌面版 **Chrome 116 及以上** 和 **新版 Edge**。使用 B 站的 [Index-Echo 和 Index-Translate](https://index-translate.bilibili.com/site/home.html) 在线服务，无需安装 Python、下载模型或填写 API 密钥。
 
-[安装教程](#安装教程) · [边看边译](#边看边译) · [整片翻译](#整片翻译) · [语言和同步设置](#语言和同步设置) · [导入本地字幕](#导入本地字幕) · [导出字幕](#导出字幕) · [缓存与升级](#缓存与升级) · [常见问题](#常见问题)
+[安装教程](#安装教程) · [边看边译](#边看边译) · [整片翻译](#整片翻译) · [语言和同步设置](#语言和同步设置) · [导入本地字幕](#导入本地字幕) · [导出字幕](#导出字幕) · [分集导入导出](#分集字幕批量导入导出) · [缓存与升级](#缓存与升级) · [常见问题](#常见问题)
 
 > **使用前请留意**　导入和播放本地 SRT 不会上传字幕或音频。在线听译需要联网。未命中缓存的音频片段会发给 B 站模型服务，启用文本翻译时还会发送识别出的文字。请勿处理不宜上传的内容。[查看数据和权限说明](#数据和权限)
 
@@ -14,12 +14,12 @@
 
 ### 1. 下载并解压
 
-1. [直接下载安装包](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.4.0/Tingyi-Bilibili-v1.4.0.zip)。如果从 [Release 页面](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest) 进入，展开 **Assets**，选择文件名以 `Tingyi-Bilibili-` 开头的 ZIP。GitHub 自动生成的 `Source code` 是项目源码，普通安装只需前面的 ZIP。
+1. [直接下载安装包](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/download/v1.5.0/Tingyi-Bilibili-v1.5.0.zip)。如果从 [Release 页面](https://github.com/DDDarkhaha233/tingyi-bilibili/releases/latest) 进入，展开 **Assets**，选择文件名以 `Tingyi-Bilibili-` 开头的 ZIP。GitHub 自动生成的 `Source code` 是项目源码，普通安装只需前面的 ZIP。
 2. 在 Windows 文件资源管理器中右键点击 ZIP，选择「全部解压」，放到一个方便长期保留的目录。其他系统用自带的解压工具即可。
 3. 打开解压出来的文件夹，找到 **`extension`**。双击进去，应该能直接看到 `manifest.json` 和 `popup.html`。
 
 ```text
-Tingyi-Bilibili-v1.4.0/
+Tingyi-Bilibili-v1.5.0/
 └── extension/           ← 下一步选择这个文件夹
     ├── manifest.json
     ├── popup.html
@@ -124,6 +124,32 @@ Tingyi-Bilibili-v1.4.0/
 
 同一分集已经预读并缓存过时，重新打开视频页，用原来的语言和模型设置就能直接导出。直播或关闭缓存时，请在刷新、离开页面或重新开始前导出。实时采集的时间码根据播放进度估算，反复回放可能产生重叠。
 
+## 分集字幕批量导入导出
+
+**换电脑或备份字幕时，只需要带走一个 ZIP。** 两台电脑都装好 v1.5.0 或更新版本。操作过程中无需播放视频，插件只读取本地字幕，不下载音视频，也不会调用模型补译。
+
+### 在原设备上导出
+
+1. 打开目标视频的任意一集，点「听译」顶部的 **「分集导入导出」**。列表按分集号排序，显示同一 BV 号或 av 号下本机已有字幕的分集。
+2. 默认全选，可以取消不需要的分集。每集会显示字幕条数和来源。同一集有多份字幕时，可在右侧选择本地 SRT 或指定语言和模型的听译缓存。
+3. 选择「双语」「只看原文」或「只看译文」，点击 **「批量导出 ZIP」**。建议备份时保留默认的「双语」，以便以后切换显示方式。
+4. 在下载记录中找到 ZIP。包里每集一个 UTF-8 字幕文件，例如 `BV1kT4y1w7sF-P004.srt` 对应第 4 集。未勾选的分集不会打包，其他集的编号保持不变。
+
+**想保存完整字幕时**，请留意「部分缓存」或「实时采集」标记。这些分集只会导出已经保存的片段，需要时先回对应分集完成「一键翻译整片」，再重新打开导出页。未缓存、已清除或只有静音段的分集不会列出。
+
+### 在另一台设备上导入
+
+1. 传输 ZIP 后，打开**同一视频**的任意分集。确认使用普通窗口、已开启本地缓存，并停止当前听译或字幕显示。
+2. 点「听译」→「分集导入导出」→ **「导入 ZIP / SRT」**，直接选择原始 ZIP，无需解压。也可以解压后多选需要的分集 SRT，请保留原文件名。
+3. 核对分集，点击「确认导入」。已有本地 SRT 的分集默认不选，主动勾选才会替换。在线听译缓存不受影响。
+4. 打开对应分集，点「显示本地字幕」。无需逐集重复导入，也无需匹配旧设备的模型和语言设置。
+
+| 原设备选择字幕并打包 | 新设备确认分集与已有字幕 |
+| --- | --- |
+| ![分集字幕批量导出，选择来源和分集](docs/parts-export.png) | ![导入前核对分集，已有字幕默认跳过](docs/parts-import.png) |
+
+批量操作按相同的 BV 号或 av 号匹配多 P 视频。不同 BV 号的合集、番剧和课程可用[单集导出](#导出字幕)与[单集导入](#导入本地字幕)。单次最多 128 MB，单集限 5 MB 和 3 万条字幕。若 ZIP 被重新压缩，可先解压，再多选其中保留原名的 SRT。
+
 ## 缓存与升级
 
 ### 下次怎么接着看
@@ -155,6 +181,7 @@ Tingyi-Bilibili-v1.4.0/
 | 遇到的情况 | 可以这样处理 |
 | --- | --- |
 | 安装时报「清单文件缺失」或「无法加载扩展」 | 先完整解压，再选择打开后能直接看到 `manifest.json` 的 `extension` 文件夹。检查浏览器版本是否符合要求。 |
+| 批量导入提示视频编号不符 | 在新设备用与导出时相同的 BV 号或 av 号打开视频。若只想绑定单个文件，可解压后在目标分集用「导入 SRT」。 |
 | 找不到「导入 SRT」或按钮变灰 | 确认扩展版本为 v1.4.0 或更新，停止当前任务，打开普通点播页并启用缓存。已经绑定过字幕时按钮会显示「替换 SRT」。 |
 | 「开始听译」是灰色的 | 打开 B 站独立视频播放页，等待播放器加载完成再点插件图标。首页、搜索页和其他网站的嵌入播放器无法启动。 |
 | 提示另一个标签页正在运行 | 同时只能运行一个任务。先回原页停止，或点「停止另一页的听译」，再到目标页开始。 |
@@ -201,6 +228,7 @@ Tingyi-Bilibili-v1.4.0/
 
 - 已用 Chrome for Testing 151 在真实 B 站普通视频页验证了英文识别、中文翻译、提前准备字幕、自动恢复播放及跨段跳转。另用合成语音在测试播放器中验证了无法预读时的自动回退、标签页采集、在线翻译、全屏、跳转、停止与 SRT 下载。Edge、番剧、课程和直播未逐项验证。
 - `node --test tests/*.mjs` 运行离线测试。
+- `node tests/parts-browser.cjs` 用两套独立的 Chrome 测试配置验证分集选择、ZIP 打包、多文件导入、冲突保护、事务回滚和字幕回放，使用自编字幕并拦截网络请求。
 - `node tests/srt-browser.cjs` 用 Playwright 和 Chrome for Testing 在临时配置中离线验证导入、同步显示、导出、跨重启复用、分集隔离和单独移除。测试拦截网络请求，默认使用自带的两条示例字幕。
 - 在线回归需要 Node.js、Playwright、Chrome for Testing 和 Windows 中英文语音。用 PowerShell 7 运行 `./tests/samples.ps1` 生成测试音频，再运行 `node tests/browser.cjs` 和 `node tests/browser.cjs --zh`。测试页由 Playwright 在本地模拟，测试音频会发送给 B 站真实接口。
 - `node tests/video-sync.cjs` 在独立测试配置中打开上面的公开英语视频，调用 B 站真实接口，检查后续字幕是否已经译好、屏幕文字是否命中当前时间码，再跳到 130 秒复查。

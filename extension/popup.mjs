@@ -1,6 +1,7 @@
 import {defaults,supported,langs,srt} from './common.mjs'
 import {variantKey,videoId} from './cache.mjs'
 import {readSrt} from './srt.mjs'
+import {setupTransfer} from './transfer.mjs'
 const $=id=>document.getElementById(id)
 const send=(op,fields={})=>chrome.runtime.sendMessage({to:'worker',op,...fields})
 const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
@@ -78,7 +79,7 @@ function paint(){
   $('engine').textContent=usingSrt?'已绑定本集 · 本地 SRT':last?.engine || '字幕预览'
 }
 async function refresh(){
-  if(lock) return
+  if(lock || !$('transfer').hidden) return
   const [s,raw]=await Promise.all([send('state'),valid ? history(false) : null])
   if(lock) return
   if(active && !s.doc) await readStats()
@@ -206,6 +207,12 @@ $('save').onclick=async()=>{
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
+setupTransfer({tab,video,cfg,send,onReturn:async imported=>{
+  if(imported) preferOnline=false
+  error=''
+  await readStats()
+  await refresh()
+}})
 await readStats()
 await refresh()
 setInterval(refresh,900)

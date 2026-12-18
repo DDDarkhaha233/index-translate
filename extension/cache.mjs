@@ -77,6 +77,33 @@ export function saveImported(video,rows){
 export function eraseImported(video){
   return access('readwrite',s=>s.delete([video,importedVariant,'srt']))
 }
+export function seriesOf(video){
+  const match=/^((?:BV[\w-]+|av\d+))\/p([1-9]\d*)$/.exec(video)
+  return match && Number.isSafeInteger(+match[2]) ? match[1] : null
+}
+
+// The first IDB key is the complete video ID. Restrict the scan to one exact
+// BV/av prefix, including the slash so similar video IDs can never be mixed.
+export async function seriesBlocks(series){
+  if(!series || seriesOf(series+'/p1')!==series) throw Error('请打开普通 BV 或 av 视频。')
+  const range=IDBKeyRange.bound([series+'/p'],[series+'/q'],false,true)
+  const blocks=await access('readonly',s=>s.getAll(range))
+  return blocks.filter(b=>seriesOf(b.video)===series)
+}
+
+// One transaction, including replacement. A new conflict aborts the whole batch.
+export async function importSeries(series,parts){
+  if(!series || !parts.length || parts.some(p=>seriesOf(p.video)!==series || !p.rows.length))
+    throw Error('请核对视频编号和分集。')
+  await access('readwrite',store=>{
+    let request
+    for(const {video,rows,replace} of parts){
+      const item={video,rows,variant:importedVariant,id:'srt'}
+      request=replace ? store.put(item) : store.add(item)
+    }
+    return request
+  })
+}
 export async function loadBlocks(scope){
   const data=await access('readonly',s=>s.getAll(prefix(scope.video,scope.variant)))
   return data.filter(item=>compatible(item,scope)).map(({id,start,end,rows,engine})=>({id,start,end,rows,engine}))

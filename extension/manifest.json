@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "听译 · B 站双语字幕",
-  "version": "1.4.0",
-  "description": "B 站双语字幕。支持边看边译、后台翻译整片、导入和导出 SRT 字幕，按分集保存在本地。",
+  "version": "1.5.0",
+  "description": "B 站双语字幕。支持边看边译、后台翻译整片、分集缓存和批量导入导出 SRT 字幕。",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "tabCapture", "offscreen", "storage"],
   "web_accessible_resources": [{
