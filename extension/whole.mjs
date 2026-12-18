@@ -47,9 +47,9 @@ export class WholeVideo {
     }
     this.restored=this.saved.size
     for(let i=0;i<this.total;i++) if(!this.saved.has(i)) this.todo.push(i)
-    this.video.pause()
+    this.video?.pause()
     this.report(this.status().whole)
-    this.timer=setInterval(()=>this.tick(),150)
+    if(this.video) this.timer=setInterval(()=>this.tick(),150)
     this.finished=this.run()
   }
   async run(){
@@ -99,6 +99,7 @@ export class WholeVideo {
         if(signal.aborted) return
         this.failed++
         this.failuresInRow++
+        if(e.storage) this.storageFailed=true
         if(e.storage || this.failuresInRow>=3) this.halt=true
         this.warning=e.storage ? '本地缓存写入失败，请检查浏览器存储空间' :
           '部分片段失败，重新启动可补译；音轨过期时请刷新视频页'

@@ -7,7 +7,7 @@
 </head>
 <body>
   <main id="home">
-  <header><img src="48.png" width="34" height="34" alt=""><h1>听译</h1><button id="parts" title="批量导出或导入当前视频各分集的 SRT 字幕">分集导入导出</button><span id="status">连接中</span></header>
+  <header><img src="48.png" width="34" height="34" alt=""><h1>听译</h1><button id="queue" title="选择多个分集，逐集翻译并缓存">分集翻译</button><button id="parts" title="批量导出或导入当前视频各分集的 SRT 字幕">分集导入导出</button><span id="status">连接中</span></header>
   <section>
     <div class="meta"><i></i><span id="engine">字幕预览</span><span id="count"></span></div>
     <div id="preview"><strong id="translation"></strong><div id="original"></div></div>
@@ -68,6 +68,20 @@
     <button id="import" title="导入本地字幕并绑定当前分集">↑ 导入 SRT</button>
     <button id="save" disabled>↓ 导出 SRT</button></footer>
   </main>
+  <div id="episodes" hidden>
+    <header><button id="queueBack">‹ 返回</button><h2>分集批量翻译</h2><span id="queueSeries"></span></header>
+    <div id="queueSummary">
+      <strong id="queueConfig"></strong>
+      <p id="queueNote">按分集顺序翻译，自动跳过已有字幕，部分缓存会续译。</p>
+    </div>
+    <div class="pick">
+      <label><input type="checkbox" id="allEpisodes">全选待译</label>
+      <span id="queueCount"></span>
+    </div>
+    <div id="episodeList"></div>
+    <p id="queueMessage" role="status"></p>
+    <button id="runQueue" disabled>开始批量翻译</button>
+  </div>
   <div id="transfer" hidden>
     <header><button id="back">‹ 返回</button><h2>分集字幕</h2><span id="series"></span></header>
     <div id="partSummary">

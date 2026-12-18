@@ -66,6 +66,32 @@ export function partCid(list,p){
   return entry && /^\d+$/.test(entry.cid) ? String(entry.cid) : null
 }
 
+export async function episodeList(href,signal){
+  const part=partFromUrl(href)
+  if(!part) throw Error('请打开普通多分集视频播放页。')
+  const list=await metadata('pagelist',part.key,signal)
+  const seen=new Set(),items=[]
+  if(Array.isArray(list)) for(const entry of list){
+    const p=Number(entry.page),cid=String(entry.cid),duration=Number(entry.duration)
+    if(!Number.isSafeInteger(p) || p<1 || seen.has(p) || !/^[1-9]\d*$/.test(cid) ||
+       !Number.isFinite(duration) || duration<=0) continue
+    seen.add(p)
+    items.push({p,cid,duration,title:String(entry.part || '第 '+p+' 集').slice(0,160)})
+  }
+  if(!items.length) throw Error('未读取到分集，请刷新后重试。')
+  return items.sort((a,b)=>a.p-b.p)
+}
+
+export function episodeSources(href,cid,signal){
+  const part=partFromUrl(href)
+  if(!part || !/^[1-9]\d*$/.test(cid)) throw Error('无法核对分集。')
+  // Never use the open player's resource log for a different episode.
+  return {cid,urls:[],async alternatives(){
+    const data=await metadata('playurl',{...part.key,cid,fnval:16,qn:32},signal)
+    return sourcesFor(data,cid)
+  }}
+}
+
 // The resource timing buffer may be empty, full, or contain a previous episode.
 // Confirm p against the part list; do not assume the default CID is this part.
 export async function candidates(href,entries,signal){
@@ -81,10 +107,5 @@ export async function candidates(href,entries,signal){
   const urls=audioUrls(entries,cid)
   if(part && !cid && part.p>1 && new Set(urls.map(assetOf)).size>1)
     return {urls:[],reason:'无法核对当前分集，请刷新视频页后重试'}
-  async function alternatives(){
-    if(!cid) return []
-    const data=await metadata('playurl',{...part.key,cid,fnval:16,qn:32},signal)
-    return sourcesFor(data,cid)
-  }
-  return {cid,urls,alternatives}
+  return {cid,urls,alternatives:cid ? episodeSources(href,cid,signal).alternatives : async()=>[]}
 }

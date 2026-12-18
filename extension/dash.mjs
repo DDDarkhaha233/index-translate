@@ -1,4 +1,4 @@
-import {assetOf,candidates} from './sources.mjs'
+import {assetOf,candidates,episodeSources} from './sources.mjs'
 export {audioUrls} from './sources.mjs'
 
 function check(ok) {
@@ -99,6 +99,12 @@ export async function openTrack(video,signal){
   const sources=await candidates(location.href,performance.getEntriesByType('resource'),signal)
   if(sources.reason) throw Error(sources.reason)
   const track=new MediaTrack(sources,video.duration,signal)
+  await track.next()
+  return track
+}
+
+export async function openEpisode(href,item,signal){
+  const track=new MediaTrack(episodeSources(href,item.cid,signal),item.duration,signal)
   await track.next()
   return track
 }

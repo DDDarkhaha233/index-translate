@@ -89,3 +89,26 @@ body:has(#batch:not([hidden])) .meta{font-size:11px}
 #chooseParts{border:1px solid #abcec0;color:#07694f}
 #processParts{background:#00785f;color:white}
 #transfer[aria-busy=true]{pointer-events:none;opacity:.8}
+#queue,#queueBack{padding:5px 8px;border-radius:8px;color:#fff;background:#00765e;font-size:12px;font-weight:600;margin-right:5px}
+#home header{white-space:nowrap}
+#home header :is(img,h1,button){flex-shrink:0}
+.live #home header button{font-size:11px;padding:5px 6px}
+.live #status{font-size:11px;gap:4px;min-width:0;overflow:hidden}
+#episodes:not([hidden]){display:flex;flex-direction:column;height:560px}
+#episodes h2{font-size:17px;margin:0 0 0 6px}
+#queueSeries{margin-left:auto;color:#51756a;font-size:12px}
+#queueSummary{padding:12px 14px;margin:14px 0 5px;border-radius:14px;background:linear-gradient(115deg,#112d2e,#1c554e);color:white}
+#queueConfig{font-size:14px}
+#queueNote{margin:5px 0 0;color:#d0e6e0;font-size:12px}
+#episodes label{display:flex;align-items:center;gap:8px;cursor:pointer}
+#episodes input{width:15px;height:15px;margin:0;flex-shrink:0}
+#episodeList{flex:1;overflow:auto;scrollbar-width:thin;padding:0 4px}
+#episodeList label{min-height:41px;border-bottom:1px solid #dbe9e4}
+#episodeList b{color:#41655b;font-size:12px}
+#episodeList span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#episodeList small{color:#51756a;font-size:11px}
+#episodeList .done{color:#008562}
+#episodeList .problem,#queueMessage.warn{color:#9b531b}
+#queueMessage{font-size:12px;color:#45685d;margin:10px 0}
+#runQueue{background:#00785f;color:white;font-weight:600;height:42px;border-radius:10px}
+#runQueue.stop{background:#8f3e36}

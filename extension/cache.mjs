@@ -91,6 +91,29 @@ export async function seriesBlocks(series){
   return blocks.filter(b=>seriesOf(b.video)===series)
 }
 
+// Match a single translation variant and the episode CID, including silent slots.
+// Capture chunks do not prove full coverage of an episode.
+export function episodeCache(items,series,cfg,blocks){
+  const variant=variantKey(cfg),byVideo=new Map()
+  for(const b of blocks){
+    if(b.variant!==variant && b.variant!==importedVariant) continue
+    if(!byVideo.has(b.video)) byVideo.set(b.video,[])
+    byVideo.get(b.video).push(b)
+  }
+  return items.map(item=>{
+    const data=byVideo.get(series+'/p'+item.p) || []
+    const local=data.some(b=>b.variant===importedVariant && b.rows?.length)
+    const slots=data.filter(b=>b.variant===variant && typeof b.id==='number' && validBlock(b) &&
+      Math.abs(b.duration-item.duration)<1.6 && (!b.track || /^\d+/.exec(b.track)?.[0]===item.cid))
+    const latest=slots.reduce((a,b)=>!a || a.updated<b.updated ? b:a,null)
+    const saved=slots.filter(b=>compatible(b,latest)).sort((a,b)=>a.id-b.id)
+    const end=saved.at(-1)?.end || 0
+    const complete=!!saved.length && saved.every((b,i)=>b.id===i) &&
+      Math.abs(latest.duration-end)<1.5 && saved.length===Math.ceil(latest.duration/8)
+    return {...item,local,complete,saved:saved.length}
+  })
+}
+
 // One transaction, including replacement. A new conflict aborts the whole batch.
 export async function importSeries(series,parts){
   if(!series || !parts.length || parts.some(p=>seriesOf(p.video)!==series || !p.rows.length))
